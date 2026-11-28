@@ -15,10 +15,13 @@
   }
   body { display: flex; align-items: center; justify-content: center; }
   canvas { display: block; }
+  #credit { position: fixed; right: 6px; bottom: 4px; font: 10px sans-serif; color: #d4d4d4; text-decoration: none; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<!-- Kwak: "Anas platyrhynchos - Mallard XC62258" door Jonathon Jongsma (xeno-canto, via Wikimedia Commons), CC BY-SA 3.0 -->
+<a id="credit" href="https://github.com/Piiindakaas/geefmebroodbitch#geluid" target="_blank" rel="noopener" onpointerdown="event.stopPropagation()">geluid: cc by-sa</a>
 <script>
 (() => {
 'use strict';
@@ -525,7 +528,6 @@ function draw() {
     }
     text(TOUCH ? 'TIK OM TE STARTEN' : 'SPATIE OF KLIK OM TE STARTEN', W / 2, hy, 2, 'center');
     text(TOUCH ? 'SLEEP MET JE VINGER' : 'PIJLTJES OF MUIS', W / 2, hy + 18, 2, 'center', HI_INK);
-    text('KWAK: J. JONGSMA - XENO-CANTO - CC BY-SA 3.0', W / 2, hy + 36, 1, 'center', HI_INK);
   }
 
   if (state === 'over') {
