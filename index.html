@@ -167,6 +167,10 @@ const BREAD = [
 const breadFrames = [BREAD, rot(BREAD), rot(rot(BREAD)), rot(rot(rot(BREAD)))].map(r => makeImg(r));
 const lifeImg = makeImg(BREAD), lifeGoneImg = makeImg(BREAD, LIGHT);
 
+const SPEAKER = ['....#', '...##', '#####', '#####', '#####', '#####', '#####', '...##', '....#'];
+const soundOnImg = makeImg(SPEAKER.map((r, i) => r + ['......', '....#.', '.#..#.', '..#.#.', '..#.#.', '..#.#.', '.#..#.', '....#.', '......'][i]));
+const soundOffImg = makeImg(SPEAKER.map((r, i) => r + ['......', '......', '.#...#', '..#.#.', '...#..', '..#.#.', '.#...#', '......', '......'][i]), HI_INK);
+
 const cloudImg = makeImg([
   '........######.........',
   '......##......##.......',
@@ -188,7 +192,7 @@ const PERSON = makeImg([
 ]);
 
 // ---------- audio: a quacking duck ----------
-let ac = null;
+let ac = null, soundOn = false; // sound is off until the player taps the speaker
 function unlockAudio() {
   try {
     if (!ac) {
@@ -302,7 +306,7 @@ try {
 
 // p = pitch (1 = normal, lower = sadder). Uses the recording; falls back to the synth.
 function quack(p = 1, dur = 0.2, vol = 1, delay = 0) {
-  if (!ac) return;
+  if (!ac || !soundOn) return;
   try {
     if (kwakBuf) {
       const src = ac.createBufferSource(), g = ac.createGain();
@@ -499,12 +503,13 @@ function draw() {
   for (const c of crumbs) ctx.fillRect(Math.round(c.x), Math.round(c.y), 2, 2);
 
   // HUD
+  ctx.drawImage(soundOn ? soundOnImg : soundOffImg, SND.x, SND.y, 11 * S, 9 * S);
   const sc = String(score).padStart(5, '0');
   const hs = 'HI ' + String(hi).padStart(5, '0');
   if (state !== 'start') {
     if (!(flashT > 0 && Math.floor(flashT * 8) % 2)) text(sc, W - 10, 10, 2, 'right');
     text(hs, W - 10 - textW(sc, 2) - 14, 10, 2, 'right', HI_INK);
-    for (let i = 0; i < 3; i++) ctx.drawImage(i < lives ? lifeImg : lifeGoneImg, 10 + i * 24, 7, 10 * S, 9 * S);
+    for (let i = 0; i < 3; i++) ctx.drawImage(i < lives ? lifeImg : lifeGoneImg, 42 + i * 24, 7, 10 * S, 9 * S);
   } else if (hi > 0) {
     text(hs, W - 10, 10, 2, 'right', HI_INK);
   }
@@ -539,12 +544,26 @@ function draw() {
 
 // ---------- input ----------
 function toLogicalX(cx) { const r = cv.getBoundingClientRect(); return (cx - r.left) / r.width * W; }
+const SND = { x: 10, y: 7 };
+function toggleSound() {
+  soundOn = !soundOn;
+  if (soundOn) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // play even with the iPhone silent switch on
+    unlockAudio(); quack(1.05);
+  }
+}
+function hitSound(e) {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  return x > -10 && x < SND.x + 22 + 10 && y > -10 && y < SND.y + 18 + 10;
+}
 function primary() {
   unlockAudio();
   if (state === 'start' || (state === 'over' && overT > 0.5)) { reset(); state = 'play'; quack(1.05); }
 }
 addEventListener('pointerdown', e => {
   unlockAudio();
+  if (hitSound(e)) { toggleSound(); return; }
   if (state !== 'play') primary();
   if (e.pointerType !== 'mouse') touchDown = true;
   target = toLogicalX(e.clientX);
@@ -558,6 +577,7 @@ addEventListener('pointercancel', endTouch);
 addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') { e.preventDefault(); primary(); }
+  if (e.code === 'KeyM') toggleSound();
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') { keyL = true; target = null; e.preventDefault(); }
   if (e.code === 'ArrowRight' || e.code === 'KeyD') { keyR = true; target = null; e.preventDefault(); }
 });
@@ -582,7 +602,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // test hook
-window.__gmbb = { kwak, get kwakReady() { return !!kwakBuf; },
+window.__gmbb = { kwak, get soundOn() { return soundOn; }, get kwakReady() { return !!kwakBuf; },
   get state() { return state; }, get score() { return score; }, get lives() { return lives; }, start: primary,
   step(dt) { update(dt); draw(); },
   autoAim() { const b = breads.filter(b => b.vy > 0).sort((a, c) => c.y - a.y)[0]; target = b ? b.x : null; }
